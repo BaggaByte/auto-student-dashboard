@@ -1,0 +1,12 @@
+# Python Virtual Environment
+venv/
+__pycache__/
+
+# React Node Modules
+frontend/node_modules/
+frontend/dist/
+
+# Security - NEVER UPLOAD THESE!
+auth_state.json
+scraped_data.json
+*.png
