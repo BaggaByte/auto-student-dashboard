@@ -1,4 +1,5 @@
 from playwright.sync_api import sync_playwright
+import os
 
 def save_session():
     with sync_playwright() as p:
@@ -8,7 +9,8 @@ def save_session():
         page = context.new_page()
 
         print("🌐 Opening University Portal...")
-        page.goto("https://student.culko.in/Login.aspx") 
+        portal_url = os.getenv("PORTAL_URL", "https://student.culko.in")
+        page.goto(f"{portal_url}/Login.aspx") 
 
         print("\n🛑 MANUAL LOGIN REQUIRED FOR SETUP:")
         print("1. Look at the automated browser that just opened.")

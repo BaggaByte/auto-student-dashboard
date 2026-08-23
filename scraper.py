@@ -1,4 +1,5 @@
 import asyncio
+import os
 import json
 from playwright.async_api import async_playwright
 
@@ -9,7 +10,8 @@ async def fetch_timetable():
         page = await context.new_page()
 
         print("🥷 Extracting raw timetable data...")
-        await page.goto("https://student.culko.in/frmMyTimeTable.aspx") 
+        portal_url = os.getenv("PORTAL_URL", "https://student.culko.in")
+        await page.goto(f"{portal_url}/frmMyTimeTable.aspx") 
         await page.wait_for_load_state("networkidle")
 
         # --- THE EXTRACTION ZONE ---
