@@ -8,7 +8,7 @@ A fully automated, local-first dashboard designed to extract, parse, and present
 
 - 🛫 **Split-Flap UI:** A stunning, animated interface inspired by vintage airport departure boards, built with React and Tailwind CSS (Ink Navy & Amber palette).
 - 🔄 **Smart Change Detection:** Automatically diffs new schedule syncs against historical data. Instantly alerts you to room swaps, time changes, or cancelled classes.
-- 📊 **Attendance Tracker:** Mark yourself Present, Absent, or Cancelled for each class. Maintains a running attendance percentage per subject, flagging at-risk classes (<75%) in red.
+- 📊 **Official Attendance Integration:** Automatically scrapes your real, live attendance percentages directly from the university portal. Percentages are seamlessly integrated into your class cards and footer, with at-risk subjects (<75%) highlighted in red.
 - 📅 **Calendar Export:** Download your entire semester's timetable as a recurring `.ics` file, ready to import into Google Calendar, Apple Calendar, or Outlook.
 - ⏳ **Now/Next Countdown:** Live countdown timers showing exactly how much time is left in your current class or when your next class begins.
 - 🤖 **Automated Scraping:** Uses Playwright to securely hijack your authenticated session (locally) and scrape complex university timetable grids into clean JSON data.
@@ -112,7 +112,7 @@ You can customize the application's behavior using Environment Variables:
 ## 🛡️ Security & Privacy
 
 **This application is local-first.** 
-Your session cookies (`auth_state.json`), scraped schedule (`scraped_data.json`), attendance records (`attendance.json`), and change logs (`changes.json`) are stored strictly on your local machine. They are explicitly added to `.gitignore` and are never pushed to GitHub. 
+Your session cookies (`auth_state.json`), scraped schedule (`scraped_data.json`), official attendance records (`scraped_attendance.json`), and change logs (`changes.json`) are stored strictly on your local machine. They are explicitly added to `.gitignore` and are never pushed to GitHub. 
 
 > **Warning:** Do not remove these files from `.gitignore`. Committing your `auth_state.json` exposes your live university portal session.
 
