@@ -1,7 +1,6 @@
-from fastapi import FastAPI, HTTPException, Header
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import json
-import os
 
 app = FastAPI()
 
@@ -14,12 +13,7 @@ app.add_middleware(
 )
 
 @app.get("/api/timetable")
-def get_timetable(x_api_key: str = Header(None)):
-    # Basic guardrail: Check for an API key
-    expected_key = os.getenv("API_KEY", "dev_secret_key")
-    if x_api_key != expected_key:
-        raise HTTPException(status_code=401, detail="Unauthorized")
-        
+def get_timetable():
     try:
         # Read the real data you scraped!
         with open("scraped_data.json", "r") as f:
@@ -27,3 +21,5 @@ def get_timetable(x_api_key: str = Header(None)):
         return data
     except FileNotFoundError:
         return {"status": "Error", "message": "No data found. Run scraper.py first!"}
+    except json.JSONDecodeError:
+        return {"status": "Error", "message": "Data file corrupted. Please re-run scraper.py."}

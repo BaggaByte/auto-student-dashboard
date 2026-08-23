@@ -9,17 +9,12 @@ export default function App() {
   useEffect(() => {
     // Adding a slight 1-second delay just to keep that cool hacker loading effect
     setTimeout(() => {
-      fetch('http://localhost:8000/api/timetable', {
-        headers: {
-          'x-api-key': 'dev_secret_key'
-        }
-      })
+      fetch('http://localhost:8000/api/timetable')
         .then(response => response.json())
         .then(json => {
           if (json.status === "Success") {
             setData({
               status: "CONNECTED",
-              user: "STUDENT_ID_HIDDEN", 
               timetable: json.timetable // This is your REAL data!
             });
           } else {
@@ -46,8 +41,8 @@ export default function App() {
           {/* Loading State */}
           {!data ? (
             <div className="animate-pulse">
-              <p>&gt; Executing exploit payload...</p>
-              <p>&gt; Bypassing authentication...</p>
+              <p>&gt; Connecting to university portal...</p>
+              <p>&gt; Authenticating session...</p>
               <p>&gt; Fetching timetable.json <span className="animate-ping">_</span></p>
             </div>
           ) : (
@@ -57,8 +52,7 @@ export default function App() {
               
               {/* Profile Section */}
               <div className="border-l-2 border-hacker-green pl-4">
-                <h1 className="text-2xl font-bold mb-2">&gt; ACCESS GRANTED</h1>
-                <p className="opacity-80">TARGET_ID : {data.user}</p>
+                <h1 className="text-2xl font-bold mb-2">&gt; CONNECTION ESTABLISHED</h1>
                 <p className="opacity-80">DATETIME  : {new Date().toLocaleString()}</p>
               </div>
 
