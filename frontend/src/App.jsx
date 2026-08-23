@@ -24,7 +24,7 @@ function isoDateForDay(dayAbbrev) {
 export default function App() {
   const [rawTimetable, setRawTimetable] = useState(null);
   const [status, setStatus] = useState(null);
-  const [attendance, setAttendance] = useState({ entries: {}, summary: {} });
+  const [attendance, setAttendance] = useState({ summary: {} });
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDay, setSelectedDay] = useState(todayAbbrev());
@@ -45,7 +45,7 @@ export default function App() {
       .catch(() => setError("API offline — is uvicorn running?"));
 
     fetch(`${API_URL}/api/status`).then((r) => r.json()).then(setStatus).catch(() => {});
-    fetch(`${API_URL}/api/attendance`).then((r) => r.json()).then(setAttendance).catch(() => {});
+    fetch(`${API_URL}/api/official-attendance`).then((r) => r.json()).then(setAttendance).catch(() => {});
   };
 
   useEffect(fetchAll, []);
@@ -79,14 +79,7 @@ export default function App() {
     }
   };
 
-  const handleMarkAttendance = async (payload) => {
-    await fetch(`${API_URL}/api/attendance`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    fetch(`${API_URL}/api/attendance`).then((r) => r.json()).then(setAttendance);
-  };
+
 
   return (
     <div className="min-h-screen bg-bg text-text font-sans">
@@ -106,8 +99,7 @@ export default function App() {
               selectedDay={selectedDay}
               onSelectDay={setSelectedDay}
               dateForSelectedDay={isoDateForDay(selectedDay)}
-              attendanceEntries={attendance.entries}
-              onMark={handleMarkAttendance}
+              officialAttendance={attendance.summary}
             />
             {weekGridOpen && <WeekGrid weekSchedule={weekSchedule} />}
             <FooterBar

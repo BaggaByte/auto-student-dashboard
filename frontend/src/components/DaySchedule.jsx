@@ -1,32 +1,8 @@
 import { DAY_ORDER, computeFreeGaps, formatMinutes } from "../lib/timetable";
 
-const STATUS_STYLES = {
-  present: "bg-accent-2/15 text-accent-2 border-accent-2/40",
-  absent: "bg-danger/15 text-danger border-danger/40",
-  cancelled: "bg-panel-2 text-text-muted border-panel-2",
-};
 
-function AttendanceControls({ cls, dateStr, selectedDay, attendanceEntries, onMark }) {
-  const key = `${dateStr}_${cls.timeRange}`;
-  const current = attendanceEntries[key]?.status;
 
-  return (
-    <div className="flex gap-1.5 shrink-0">
-      {["present", "absent", "cancelled"].map((status) => (
-        <button
-          key={status}
-          onClick={() => onMark({ date: dateStr, day: selectedDay, timeRange: cls.timeRange, subjectCode: cls.cell.code, status })}
-          className={`text-[10px] uppercase tracking-wide font-mono px-2 py-1 rounded border transition-colors
-            ${current === status ? STATUS_STYLES[status] : "border-panel-2 text-text-muted hover:border-text-muted/60"}`}
-        >
-          {status === "present" ? "P" : status === "absent" ? "A" : "C"}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export default function DaySchedule({ weekSchedule, selectedDay, onSelectDay, dateForSelectedDay, attendanceEntries, onMark }) {
+export default function DaySchedule({ weekSchedule, selectedDay, onSelectDay, dateForSelectedDay, officialAttendance }) {
   const dayClasses = weekSchedule[selectedDay] || [];
   const gaps = computeFreeGaps(dayClasses);
 
@@ -68,13 +44,15 @@ export default function DaySchedule({ weekSchedule, selectedDay, onSelectDay, da
                 <p className="text-text font-medium truncate">{row.cls.cell.code || row.cls.cell.raw}</p>
                 {row.cls.cell.room && <p className="text-xs text-text-muted">{row.cls.cell.room}</p>}
               </div>
-              <AttendanceControls
-                cls={row.cls}
-                dateStr={dateForSelectedDay}
-                selectedDay={selectedDay}
-                attendanceEntries={attendanceEntries}
-                onMark={onMark}
-              />
+              {row.cls.cell.code && officialAttendance && officialAttendance[row.cls.cell.code] && (
+                <div className={`font-mono text-xs px-2.5 py-1 rounded-md border shrink-0 ${
+                  officialAttendance[row.cls.cell.code].percentage < 75 
+                    ? "bg-danger/15 text-danger border-danger/40" 
+                    : "bg-accent-2/15 text-accent-2 border-accent-2/40"
+                }`}>
+                  {officialAttendance[row.cls.cell.code].percentage}%
+                </div>
+              )}
             </div>
           ) : (
             <div key={i} className="flex items-center gap-3 px-4 py-1.5 text-xs text-accent-2/80 font-mono">

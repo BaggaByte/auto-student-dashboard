@@ -49,16 +49,7 @@ def load_timetable():
         return json.load(f)
 
 
-def load_attendance():
-    if not os.path.exists(ATTENDANCE_FILE):
-        return {"entries": {}}
-    with open(ATTENDANCE_FILE, "r") as f:
-        return json.load(f)
 
-
-def save_attendance(data):
-    with open(ATTENDANCE_FILE, "w") as f:
-        json.dump(data, f, indent=2)
 
 
 def parse_cell(raw):
@@ -175,47 +166,20 @@ def refresh():
     return {**get_status(), "diff": diff}
 
 
-# ---------- attendance ----------
+# ---------- official attendance ----------
 
-class AttendanceMark(BaseModel):
-    date: str          # "2026-08-23"
-    day: str           # "Sun"
-    timeRange: str      # "09:30 - 10:20 AM"
-    subjectCode: str
-    status: str          # "present" | "absent" | "cancelled"
+OFFICIAL_ATTENDANCE_FILE = "scraped_attendance.json"
 
-
-@app.get("/api/attendance")
-def get_attendance():
-    data = load_attendance()
-    entries = data.get("entries", {})
-
-    totals = {}
-    for entry in entries.values():
-        key = entry["subjectCode"]
-        totals.setdefault(key, {"present": 0, "absent": 0, "cancelled": 0})
-        status = entry.get("status")
-        if status in totals[key]:
-            totals[key][status] += 1
-
-    summary = {}
-    for code, counts in totals.items():
-        held = counts["present"] + counts["absent"]
-        summary[code] = {
-            **counts,
-            "percentage": round((counts["present"] / held) * 100, 1) if held else None,
-        }
-
-    return {"entries": entries, "summary": summary}
-
-
-@app.post("/api/attendance")
-def mark_attendance(mark: AttendanceMark):
-    data = load_attendance()
-    key = f"{mark.date}_{mark.timeRange}"
-    data.setdefault("entries", {})[key] = mark.dict()
-    save_attendance(data)
-    return {"status": "Success"}
+@app.get("/api/official-attendance")
+def get_official_attendance():
+    if not os.path.exists(OFFICIAL_ATTENDANCE_FILE):
+        return {"summary": {}}
+    try:
+        with open(OFFICIAL_ATTENDANCE_FILE, "r") as f:
+            data = json.load(f)
+        return {"summary": data}
+    except json.JSONDecodeError:
+        return {"summary": {}}
 
 
 # ---------- change detection ----------
