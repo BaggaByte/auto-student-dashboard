@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env
+auth_state.json
+scraped_data.json
+*.png
+frontend/node_modules/
+frontend/dist/

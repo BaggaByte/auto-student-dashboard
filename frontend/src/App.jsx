@@ -9,13 +9,17 @@ export default function App() {
   useEffect(() => {
     // Adding a slight 1-second delay just to keep that cool hacker loading effect
     setTimeout(() => {
-      fetch('http://localhost:8000/api/timetable')
+      fetch('http://localhost:8000/api/timetable', {
+        headers: {
+          'x-api-key': 'dev_secret_key'
+        }
+      })
         .then(response => response.json())
         .then(json => {
           if (json.status === "Success") {
             setData({
               status: "CONNECTED",
-              user: "25LBBC1011", 
+              user: "STUDENT_ID_HIDDEN", 
               timetable: json.timetable // This is your REAL data!
             });
           } else {
