@@ -31,7 +31,14 @@ Still defaults to `http://localhost:8000`. Override with a `frontend/.env`:
 VITE_API_URL=http://localhost:8000
 ```
 
-## What's new
+## What's new in this round: change detection
+- Every `/api/refresh` (manual or scheduled) now diffs the new scrape against the previous one — room swaps, added/removed classes are all detected, keyed by (day, time slot)
+- Diffs are logged to `changes.json` (last 20 kept, gitignored — it's your personal schedule history)
+- New `GET /api/changes` endpoint returns that history
+- Frontend shows a dismissible banner under the header listing what changed since your last sync (dismissal state lives in the browser's localStorage, not the backend)
+- The very first-ever refresh has nothing to diff against, so it's silently skipped rather than reported as "everything added"
+
+## What's new (previous round)
 - **Now/Next hero card** with a live countdown and a split-flap flip animation when the current class changes
 - **Day tabs** — jump between any day, not just today
 - **Free-period gaps** shown inline in the day view

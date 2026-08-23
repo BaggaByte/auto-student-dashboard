@@ -89,10 +89,8 @@ def parse_time_range(raw_range):
     return {"start": (hour_to_24(sh), sm), "end": (hour_to_24(eh), em)}
 
 
-def build_class_list():
-    """Flatten the scraped grid into a list of {day, start, end, timeRange, cell}."""
-    data = load_timetable()
-    rows = data.get("timetable", [])
+def build_class_list_from_rows(rows):
+    """Flatten a scraped grid (list of rows) into a list of {day, start, end, timeRange, cell}."""
     if not rows:
         return []
     header = rows[0]
@@ -122,6 +120,12 @@ def build_class_list():
     return classes
 
 
+def build_class_list():
+    """Flatten the currently saved scraped grid into a list of {day, start, end, timeRange, cell}."""
+    data = load_timetable()
+    return build_class_list_from_rows(data.get("timetable", []))
+
+
 def subject_key(cell):
     return cell["code"] or cell["raw"][:20]
 
@@ -148,13 +152,27 @@ def get_status():
 
 @app.post("/api/refresh")
 def refresh():
-    """Re-run the scraper synchronously. Requires auth_state.json to already exist and be valid."""
+    """Re-run the scraper synchronously, then diff the new data against what was there before."""
     if not os.path.exists("auth_state.json"):
         raise HTTPException(status_code=400, detail="No saved session. Run setup_login.py first.")
+
+    old_rows = None
+    if os.path.exists(SCRAPED_FILE):
+        try:
+            old_rows = load_timetable().get("timetable", [])
+        except (json.JSONDecodeError, FileNotFoundError):
+            old_rows = None
+
     result = subprocess.run([sys.executable, "scraper.py"], capture_output=True, text=True, timeout=120)
     if result.returncode != 0:
         raise HTTPException(status_code=500, detail=f"Scraper failed: {result.stderr[-500:]}")
-    return get_status()
+
+    new_rows = load_timetable().get("timetable", [])
+    diff = diff_class_lists(old_rows, new_rows) if old_rows is not None else None
+    if diff and (diff["added"] or diff["removed"] or diff["changed"]):
+        log_change(diff)
+
+    return {**get_status(), "diff": diff}
 
 
 # ---------- attendance ----------
@@ -198,6 +216,65 @@ def mark_attendance(mark: AttendanceMark):
     data.setdefault("entries", {})[key] = mark.dict()
     save_attendance(data)
     return {"status": "Success"}
+
+
+# ---------- change detection ----------
+
+CHANGES_FILE = "changes.json"
+MAX_CHANGE_HISTORY = 20
+
+
+def diff_class_lists(old_rows, new_rows):
+    """Compare two scraped grids slot-by-slot (keyed on day + time range).
+    Returns which classes were added, removed, or changed in place (e.g. a room swap)."""
+    old_classes = build_class_list_from_rows(old_rows)
+    new_classes = build_class_list_from_rows(new_rows)
+
+    old_map = {(c["day"], c["timeRange"]): c for c in old_classes}
+    new_map = {(c["day"], c["timeRange"]): c for c in new_classes}
+
+    added, removed, changed = [], [], []
+
+    for key, new_c in new_map.items():
+        if key not in old_map:
+            added.append({"day": key[0], "timeRange": key[1], "cell": new_c["cell"]})
+        elif old_map[key]["cell"]["raw"] != new_c["cell"]["raw"]:
+            changed.append({
+                "day": key[0],
+                "timeRange": key[1],
+                "before": old_map[key]["cell"],
+                "after": new_c["cell"],
+            })
+
+    for key, old_c in old_map.items():
+        if key not in new_map:
+            removed.append({"day": key[0], "timeRange": key[1], "cell": old_c["cell"]})
+
+    return {"added": added, "removed": removed, "changed": changed}
+
+
+def log_change(diff):
+    history = []
+    if os.path.exists(CHANGES_FILE):
+        try:
+            with open(CHANGES_FILE, "r") as f:
+                history = json.load(f).get("history", [])
+        except json.JSONDecodeError:
+            history = []
+
+    history.insert(0, {"timestamp": datetime.now().isoformat(), **diff})
+    history = history[:MAX_CHANGE_HISTORY]
+
+    with open(CHANGES_FILE, "w") as f:
+        json.dump({"history": history}, f, indent=2)
+
+
+@app.get("/api/changes")
+def get_changes():
+    if not os.path.exists(CHANGES_FILE):
+        return {"history": []}
+    with open(CHANGES_FILE, "r") as f:
+        return json.load(f)
 
 
 # ---------- calendar export ----------
@@ -271,8 +348,23 @@ try:
         scheduler = BackgroundScheduler()
 
         def scheduled_refresh():
-            if os.path.exists("auth_state.json"):
-                subprocess.run([sys.executable, "scraper.py"], capture_output=True, timeout=120)
+            if not os.path.exists("auth_state.json"):
+                return
+            old_rows = None
+            if os.path.exists(SCRAPED_FILE):
+                try:
+                    old_rows = load_timetable().get("timetable", [])
+                except (json.JSONDecodeError, FileNotFoundError):
+                    old_rows = None
+            result = subprocess.run([sys.executable, "scraper.py"], capture_output=True, timeout=120)
+            if result.returncode == 0 and old_rows is not None:
+                try:
+                    new_rows = load_timetable().get("timetable", [])
+                    diff = diff_class_lists(old_rows, new_rows)
+                    if diff["added"] or diff["removed"] or diff["changed"]:
+                        log_change(diff)
+                except (json.JSONDecodeError, FileNotFoundError):
+                    pass
 
         scheduler.add_job(scheduled_refresh, "interval", hours=float(refresh_hours))
         scheduler.start()

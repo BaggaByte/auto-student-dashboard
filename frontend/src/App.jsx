@@ -4,6 +4,7 @@ import NowNextCard from "./components/NowNextCard";
 import DaySchedule from "./components/DaySchedule";
 import WeekGrid from "./components/WeekGrid";
 import FooterBar from "./components/FooterBar";
+import ChangesFeed from "./components/ChangesFeed";
 import { buildWeekSchedule, todayAbbrev, computeNowNext } from "./lib/timetable";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -61,11 +62,16 @@ export default function App() {
     [weekSchedule, selectedDay, nowMinutes, isToday]
   );
 
+  const [changesTick, setChangesTick] = useState(0);
+
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
       const res = await fetch(`${API_URL}/api/refresh`, { method: "POST" });
-      if (res.ok) fetchAll();
+      if (res.ok) {
+        fetchAll();
+        setChangesTick((t) => t + 1); // nudge ChangesFeed to re-fetch
+      }
     } catch {
       // ignore — status bar will just stay at its last known sync time
     } finally {
@@ -86,6 +92,7 @@ export default function App() {
     <div className="min-h-screen bg-bg text-text font-sans">
       <div className="max-w-3xl mx-auto">
         <Header lastSynced={status?.lastSynced} onRefresh={handleRefresh} refreshing={refreshing} />
+        <ChangesFeed apiUrl={API_URL} refreshTrigger={changesTick} />
 
         {error ? (
           <p className="px-5 sm:px-8 py-10 text-danger text-sm">{error}</p>

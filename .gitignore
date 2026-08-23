@@ -2,6 +2,7 @@
 auth_state.json
 scraped_data.json
 attendance.json
+changes.json
 *.png
 
 # Python
