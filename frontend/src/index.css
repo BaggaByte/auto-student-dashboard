@@ -1,7 +1,32 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 body {
-  background-color: #000;
+  background-color: #0D1117;
+}
+
+.text-eyebrow {
+  @apply text-[10px] tracking-[0.15em] uppercase text-text-muted font-mono;
+}
+
+/* Signature element: a split-flap "flip" when the NOW class changes,
+   evoking a departure board rather than a generic fade/slide. */
+@keyframes flip {
+  0% { transform: rotateX(0deg); opacity: 1; }
+  50% { transform: rotateX(90deg); opacity: 0.3; }
+  100% { transform: rotateX(0deg); opacity: 1; }
+}
+
+.animate-flip {
+  animation: flip 0.22s ease-in-out;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flip {
+    animation: none;
+  }
 }

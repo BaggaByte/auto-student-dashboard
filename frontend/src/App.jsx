@@ -1,93 +1,116 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from "react";
+import Header from "./components/Header";
+import NowNextCard from "./components/NowNextCard";
+import DaySchedule from "./components/DaySchedule";
+import WeekGrid from "./components/WeekGrid";
+import FooterBar from "./components/FooterBar";
+import { buildWeekSchedule, todayAbbrev, computeNowNext } from "./lib/timetable";
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
+function isoDateForDay(dayAbbrev) {
+  // Nearest date (today or the coming week) matching the given weekday abbreviation.
+  const order = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const targetIndex = order.indexOf(dayAbbrev);
+  const today = new Date();
+  const todayIndex = (today.getDay() + 6) % 7;
+  const diff = (targetIndex - todayIndex + 7) % 7;
+  const result = new Date(today);
+  result.setDate(today.getDate() + diff);
+  return result.toISOString().slice(0, 10);
+}
 
 export default function App() {
-  const [data, setData] = useState(null);
+  const [rawTimetable, setRawTimetable] = useState(null);
+  const [status, setStatus] = useState(null);
+  const [attendance, setAttendance] = useState({ entries: {}, summary: {} });
+  const [error, setError] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [selectedDay, setSelectedDay] = useState(todayAbbrev());
+  const [weekGridOpen, setWeekGridOpen] = useState(false);
+  const [nowMinutes, setNowMinutes] = useState(new Date().getHours() * 60 + new Date().getMinutes());
 
-  // We are using mock data here just to see the UI. 
-  // Later, this will fetch directly from our Python scraper!
-  // REAL API CONNECTION 🔌
+  const fetchAll = () => {
+    fetch(`${API_URL}/api/timetable`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.status === "Success" || json.timetable) {
+          setRawTimetable(json.timetable);
+          setError(null);
+        } else {
+          setError(json.message || "Could not load timetable");
+        }
+      })
+      .catch(() => setError("API offline — is uvicorn running?"));
+
+    fetch(`${API_URL}/api/status`).then((r) => r.json()).then(setStatus).catch(() => {});
+    fetch(`${API_URL}/api/attendance`).then((r) => r.json()).then(setAttendance).catch(() => {});
+  };
+
+  useEffect(fetchAll, []);
+
   useEffect(() => {
-    // Adding a slight 1-second delay just to keep that cool hacker loading effect
-    setTimeout(() => {
-      fetch('http://localhost:8000/api/timetable')
-        .then(response => response.json())
-        .then(json => {
-          if (json.status === "Success") {
-            setData({
-              status: "CONNECTED",
-              timetable: json.timetable // This is your REAL data!
-            });
-          } else {
-            console.error("Failed to load real data:", json.message);
-          }
-        })
-        .catch(error => console.error("API Offline. Is uvicorn running?", error));
-    }, 1000); 
+    const id = setInterval(() => setNowMinutes(new Date().getHours() * 60 + new Date().getMinutes()), 30000);
+    return () => clearInterval(id);
   }, []);
+
+  const weekSchedule = useMemo(() => buildWeekSchedule(rawTimetable), [rawTimetable]);
+  const isToday = selectedDay === todayAbbrev();
+  const { current, next } = useMemo(
+    () => (isToday ? computeNowNext(weekSchedule[selectedDay] || [], nowMinutes) : { current: null, next: null }),
+    [weekSchedule, selectedDay, nowMinutes, isToday]
+  );
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch(`${API_URL}/api/refresh`, { method: "POST" });
+      if (res.ok) fetchAll();
+    } catch {
+      // ignore — status bar will just stay at its last known sync time
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleMarkAttendance = async (payload) => {
+    await fetch(`${API_URL}/api/attendance`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    fetch(`${API_URL}/api/attendance`).then((r) => r.json()).then(setAttendance);
+  };
+
   return (
-    <div className="min-h-screen bg-black text-hacker-green font-mono p-4 sm:p-8 selection:bg-hacker-green selection:text-black">
-      
-      {/* Main Terminal Window */}
-      <div className="max-w-5xl mx-auto border border-hacker-green shadow-[0_0_20px_rgba(0,255,0,0.2)] p-1 rounded-sm">
-        
-        {/* Terminal Header bar */}
-        <div className="bg-hacker-green text-black px-4 py-1 flex justify-between items-center text-sm font-bold">
-          <span>root@student-portal:~</span>
-          <span>[ STATUS: {data ? "ONLINE" : "ESTABLISHING CONNECTION..."} ]</span>
-        </div>
+    <div className="min-h-screen bg-bg text-text font-sans">
+      <div className="max-w-3xl mx-auto">
+        <Header lastSynced={status?.lastSynced} onRefresh={handleRefresh} refreshing={refreshing} />
 
-        <div className="p-6 bg-hacker-dark min-h-[500px]">
-          
-          {/* Loading State */}
-          {!data ? (
-            <div className="animate-pulse">
-              <p>&gt; Connecting to university portal...</p>
-              <p>&gt; Authenticating session...</p>
-              <p>&gt; Fetching timetable.json <span className="animate-ping">_</span></p>
-            </div>
-          ) : (
-            
-            /* Loaded State */
-            <div className="space-y-8">
-              
-              {/* Profile Section */}
-              <div className="border-l-2 border-hacker-green pl-4">
-                <h1 className="text-2xl font-bold mb-2">&gt; CONNECTION ESTABLISHED</h1>
-                <p className="opacity-80">DATETIME  : {new Date().toLocaleString()}</p>
-              </div>
-
-              {/* Data Table Section */}
-              <div>
-                <p className="mb-4 text-xl">&gt; cat timetable.csv <span className="animate-pulse">_</span></p>
-                
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse border border-hacker-green/30">
-                    <tbody>
-                      {data.timetable.map((row, rowIndex) => (
-                        <tr 
-                          key={rowIndex} 
-                          className={`
-                            border-b border-hacker-green/30 
-                            hover:bg-hacker-green/10 transition-colors duration-200
-                            ${rowIndex === 0 ? 'bg-hacker-green/20 font-bold tracking-wider' : ''}
-                          `}
-                        >
-                          {row.map((cell, cellIndex) => (
-                            <td key={cellIndex} className="p-3 border-r border-hacker-green/30 last:border-0">
-                              {cell}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              
-              <p className="text-sm opacity-50 mt-8">&gt; System awaiting next command...</p>
-            </div>
-          )}
-        </div>
+        {error ? (
+          <p className="px-5 sm:px-8 py-10 text-danger text-sm">{error}</p>
+        ) : !rawTimetable ? (
+          <p className="px-5 sm:px-8 py-10 text-text-muted text-sm">Loading…</p>
+        ) : (
+          <>
+            {isToday && <NowNextCard current={current} next={next} nowMinutes={nowMinutes} />}
+            <DaySchedule
+              weekSchedule={weekSchedule}
+              selectedDay={selectedDay}
+              onSelectDay={setSelectedDay}
+              dateForSelectedDay={isoDateForDay(selectedDay)}
+              attendanceEntries={attendance.entries}
+              onMark={handleMarkAttendance}
+            />
+            {weekGridOpen && <WeekGrid weekSchedule={weekSchedule} />}
+            <FooterBar
+              summary={attendance.summary}
+              weekGridOpen={weekGridOpen}
+              onToggleWeekGrid={() => setWeekGridOpen((v) => !v)}
+              apiUrl={API_URL}
+            />
+          </>
+        )}
       </div>
     </div>
   );

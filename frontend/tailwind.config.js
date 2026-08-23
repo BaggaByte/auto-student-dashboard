@@ -7,12 +7,20 @@ export default {
   theme: {
     extend: {
       colors: {
-        'hacker-green': '#00ff00',
-        'hacker-dark': '#0a0a0a',
+        bg: '#0D1117',
+        panel: '#151B26',
+        'panel-2': '#1C2431',
+        accent: '#F2A93B',
+        'accent-2': '#4FD1C5',
+        danger: '#F26B6B',
+        text: '#E7EAF0',
+        'text-muted': '#8891A5',
       },
       fontFamily: {
-        'mono': ['"Fira Code"', '"Courier New"', 'monospace'],
-      }
+        sans: ['"Inter"', 'system-ui', 'sans-serif'],
+        display: ['"IBM Plex Mono"', '"Fira Code"', 'monospace'],
+        mono: ['"IBM Plex Mono"', '"Fira Code"', 'monospace'],
+      },
     },
   },
   plugins: [],
